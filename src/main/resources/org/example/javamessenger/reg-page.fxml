@@ -1,14 +1,86 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<?import java.lang.*?>
-<?import java.util.*?>
-<?import javafx.scene.*?>
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<AnchorPane xmlns="http://javafx.com/javafx"
-            xmlns:fx="http://javafx.com/fxml"
-            fx:controller="$CONTROLLER_NAME$"
-            prefHeight="400.0" prefWidth="600.0" >
+<HBox xmlns="http://javafx.com/javafx/21"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="org.example.javamessenger.RegController"
+      stylesheets="@auth.css"
+      styleClass="auth-root, register-root">
+    <StackPane minWidth="300" prefWidth="390" HBox.hgrow="SOMETIMES" styleClass="register-visual">
+        <VBox alignment="CENTER_LEFT" spacing="20" maxWidth="315">
+            <HBox alignment="CENTER_LEFT" spacing="12">
+                <StackPane styleClass="messenger-logo, logo-on-color">
+                    <Label text="&#9889;" styleClass="logo-mark"/>
+                </StackPane>
+                <Label text="Messenger" styleClass="brand-wordmark, brand-wordmark-light"/>
+            </HBox>
+            <Region prefHeight="28"/>
+            <Label text="Closer to the people who matter."
+                   wrapText="true"
+                   styleClass="register-hero-title"/>
+            <Label text="Create your account and start a conversation in just a few moments."
+                   wrapText="true"
+                   styleClass="register-hero-copy"/>
+        </VBox>
+    </StackPane>
 
-</AnchorPane>
+    <ScrollPane fitToWidth="true" HBox.hgrow="ALWAYS" styleClass="form-scroll">
+        <VBox alignment="TOP_CENTER" styleClass="register-form-shell">
+            <padding><Insets top="32" right="48" bottom="32" left="48"/></padding>
+            <VBox maxWidth="570" spacing="11" alignment="CENTER_LEFT" styleClass="register-form">
+                <Label text="Create your account" styleClass="form-title"/>
+                <Label text="Join Messenger and start connecting." styleClass="form-subtitle"/>
+                <Region prefHeight="8"/>
+
+                <HBox spacing="12">
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="First name" styleClass="field-label"/>
+                        <TextField fx:id="firstNameField" promptText="First name" styleClass="auth-field"/>
+                    </VBox>
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="Last name" styleClass="field-label"/>
+                        <TextField fx:id="lastNameField" promptText="Last name" styleClass="auth-field"/>
+                    </VBox>
+                </HBox>
+
+                <Label text="Username" styleClass="field-label"/>
+                <TextField fx:id="usernameField" promptText="Choose a username" styleClass="auth-field"/>
+                <Label text="We suggest one from your name — you can change it." styleClass="helper-text"/>
+
+                <HBox spacing="12">
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="Gender" styleClass="field-label"/>
+                        <ComboBox fx:id="genderField" promptText="Select" maxWidth="Infinity" styleClass="auth-field"/>
+                    </VBox>
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="Birthdate" styleClass="field-label"/>
+                        <DatePicker fx:id="birthDateField" promptText="Birthdate" maxWidth="Infinity" styleClass="auth-field"/>
+                    </VBox>
+                </HBox>
+
+                <Label text="Email address" styleClass="field-label"/>
+                <TextField fx:id="emailField" promptText="Email address" styleClass="auth-field"/>
+
+                <HBox spacing="12">
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="Password" styleClass="field-label"/>
+                        <PasswordField fx:id="passwordField" promptText="8+ characters" styleClass="auth-field"/>
+                    </VBox>
+                    <VBox spacing="6" HBox.hgrow="ALWAYS">
+                        <Label text="Confirm password" styleClass="field-label"/>
+                        <PasswordField fx:id="repeatPasswordField" promptText="Repeat password" styleClass="auth-field" onAction="#handleRegister"/>
+                    </VBox>
+                </HBox>
+
+                <Label fx:id="errorLabel" text="" wrapText="true" styleClass="error-label" minHeight="22"/>
+                <Button text="Create account" maxWidth="Infinity" onAction="#handleRegister" styleClass="primary-button"/>
+                <HBox alignment="CENTER" spacing="5" maxWidth="Infinity">
+                    <Label text="Already have an account?" styleClass="muted-text"/>
+                    <Button text="Sign in" onAction="#openLogin" styleClass="link-button"/>
+                </HBox>
+            </VBox>
+        </VBox>
+    </ScrollPane>
+</HBox>

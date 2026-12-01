@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="org.example.javamessenger.MessengerController" stylesheets="@messenger.css" styleClass="app-root">
+    <left><VBox prefWidth="320" styleClass="sidebar">
+        <HBox alignment="CENTER_LEFT" spacing="10" styleClass="sidebar-header"><Label text="●" styleClass="logo-dot"/><Label text="Messenger" styleClass="app-title"/><Region HBox.hgrow="ALWAYS"/><Button text="＋" styleClass="round-button"/></HBox>
+        <VBox spacing="10" styleClass="search-box-wrap"><TextField promptText="Search conversations" styleClass="search-field"/></VBox>
+        <VBox spacing="4" styleClass="conversation-list"><Label text="MESSAGES" styleClass="section-label"/><HBox alignment="CENTER_LEFT" spacing="12" styleClass="conversation-active"><Label text="JM" styleClass="mini-avatar"/><VBox spacing="3"><Label text="Java Messenger" styleClass="chat-name"/><Label text="Welcome to your new messenger" styleClass="chat-preview"/></VBox></HBox></VBox>
+        <Region VBox.vgrow="ALWAYS"/><HBox alignment="CENTER_LEFT" spacing="12" styleClass="profile-bar"><Label fx:id="initialsLabel" text="U" styleClass="mini-avatar"/><VBox><Label fx:id="nameLabel" text="User" styleClass="chat-name"/><Label fx:id="usernameLabel" text="@user" styleClass="chat-preview"/></VBox><Region HBox.hgrow="ALWAYS"/><Button text="Log out" onAction="#logout" styleClass="logout-button"/></HBox>
+    </VBox></left>
+    <center><VBox alignment="CENTER" spacing="18" styleClass="empty-chat"><Label text="✦" styleClass="welcome-icon"/><Label fx:id="greetingLabel" text="Welcome!" styleClass="welcome-title"/><Label text="Your account and secure session are ready.&#10;Select a conversation or start a new one." textAlignment="CENTER" styleClass="welcome-copy"/><Button text="Start a conversation" styleClass="start-button"/></VBox></center>
+</BorderPane>
