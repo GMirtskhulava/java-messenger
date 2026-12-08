@@ -9,6 +9,7 @@ import org.example.javamessenger.database.MySQL;
 import org.example.javamessenger.database.MySQLConfig;
 import org.example.javamessenger.auth.AuthSession;
 import org.example.javamessenger.auth.AuthToken;
+import org.example.javamessenger.server.ChatServer;
 
 import java.io.IOException;
 import java.sql.SQLException;
@@ -16,6 +17,7 @@ import java.sql.SQLException;
 public class MessengerApplication extends Application {
     private boolean mysqlLoaded = false;
     private static Stage primaryStage;
+    private static Thread embeddedServerThread;
 
     @Override
     public void init() {
@@ -57,6 +59,7 @@ public class MessengerApplication extends Application {
         }
 
         primaryStage = stage;
+        startEmbeddedChatServer();
         var restoredUser = AuthToken.restoreSession();
         if (restoredUser.isPresent()) {
             AuthSession.setCurrentUser(restoredUser.get());
@@ -67,6 +70,19 @@ public class MessengerApplication extends Application {
         stage.setMinWidth(860);
         stage.setMinHeight(620);
         stage.show();
+    }
+
+    private void startEmbeddedChatServer() {
+        if(embeddedServerThread != null) return;
+        embeddedServerThread = new Thread(() -> {
+            try { new ChatServer(ChatServer.DEFAULT_PORT).start(); }
+            catch(IOException exception) {
+                String message = exception.getMessage() == null ? "Could not start." : exception.getMessage();
+                if(!message.toLowerCase().contains("address already in use")) System.out.println("[Embedded chat server] " + message);
+            }
+        }, "embedded-chat-server");
+        embeddedServerThread.setDaemon(true);
+        embeddedServerThread.start();
     }
 
     public static void showPage(String resource, String title, double width, double height) throws IOException {

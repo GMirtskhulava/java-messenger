@@ -1,4 +1,6 @@
-package org.example.javamessenger;
+package org.example.javamessenger.controllers;
+
+import org.example.javamessenger.MessengerApplication;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;

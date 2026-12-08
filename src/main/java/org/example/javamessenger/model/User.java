@@ -10,8 +10,20 @@ public class User {
     private String gender;
     private LocalDate birthDate;
     private String email;
+    private boolean showOnlineStatus;
+    private boolean verified;
+    private String avatarColor;
+    private String avatarGradientEnd;
 
     public User(int id, String firstName, String lastName, String username, String gender, LocalDate birthDate, String email) {
+        this(id, firstName, lastName, username, gender, birthDate, email, true, false);
+    }
+
+    public User(int id, String firstName, String lastName, String username, String gender, LocalDate birthDate, String email, boolean showOnlineStatus, boolean verified) {
+        this(id, firstName, lastName, username, gender, birthDate, email, showOnlineStatus, verified, "#0866ff", null);
+    }
+
+    public User(int id, String firstName, String lastName, String username, String gender, LocalDate birthDate, String email, boolean showOnlineStatus, boolean verified, String avatarColor, String avatarGradientEnd) {
         setId(id);
         setFirstName(firstName);
         setLastName(lastName);
@@ -19,6 +31,10 @@ public class User {
         setGender(gender);
         setBirthDate(birthDate);
         setEmail(email);
+        setShowOnlineStatus(showOnlineStatus);
+        setVerified(verified);
+        setAvatarColor(avatarColor);
+        setAvatarGradientEnd(avatarGradientEnd);
     }
 
     public int getId() {
@@ -73,5 +89,28 @@ public class User {
     }
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public boolean isShowOnlineStatus() {
+        return showOnlineStatus;
+    }
+    public void setShowOnlineStatus(boolean showOnlineStatus) {
+        this.showOnlineStatus = showOnlineStatus;
+    }
+
+    public boolean isVerified() {
+        return verified;
+    }
+    public void setVerified(boolean verified) {
+        this.verified = verified;
+    }
+
+    public String getAvatarColor() { return avatarColor; }
+    public void setAvatarColor(String avatarColor) { this.avatarColor = avatarColor == null || avatarColor.isBlank() ? "#0866ff" : avatarColor; }
+    public String getAvatarGradientEnd() { return avatarGradientEnd; }
+    public void setAvatarGradientEnd(String avatarGradientEnd) { this.avatarGradientEnd = avatarGradientEnd == null || avatarGradientEnd.isBlank() ? null : avatarGradientEnd; }
+    public String getAvatarStyle() {
+        if(verified && avatarGradientEnd != null) return "-fx-background-color: linear-gradient(to bottom right, " + avatarColor + ", " + avatarGradientEnd + ");";
+        return "-fx-background-color: " + avatarColor + ";";
     }
 }

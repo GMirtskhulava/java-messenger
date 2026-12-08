@@ -1,4 +1,6 @@
-package org.example.javamessenger;
+package org.example.javamessenger.controllers;
+
+import org.example.javamessenger.MessengerApplication;
 
 import javafx.fxml.FXML;
 import javafx.scene.control.ComboBox;
@@ -50,8 +52,14 @@ public class RegController {
 
     private String simpleUsername() {
         String value = (firstNameField.getText() + "." + lastNameField.getText()).toLowerCase();
-        value = value.replaceAll("[^a-z0-9.]", "").replaceAll("^\\.+|\\.+$", "");
-        return value.isBlank() ? "user" : value;
+        StringBuilder username = new StringBuilder();
+        for(int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            if(character >= 'a' && character <= 'z' || character >= '0' && character <= '9' || character == '.') username.append(character);
+        }
+        while(!username.isEmpty() && username.charAt(0) == '.') username.deleteCharAt(0);
+        while(!username.isEmpty() && username.charAt(username.length() - 1) == '.') username.deleteCharAt(username.length() - 1);
+        return username.isEmpty() ? "user" : username.toString();
     }
 
     @FXML

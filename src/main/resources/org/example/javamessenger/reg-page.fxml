@@ -5,7 +5,7 @@
 
 <HBox xmlns="http://javafx.com/javafx/21"
       xmlns:fx="http://javafx.com/fxml/1"
-      fx:controller="org.example.javamessenger.RegController"
+      fx:controller="org.example.javamessenger.controllers.RegController"
       stylesheets="@auth.css"
       styleClass="auth-root, register-root">
     <StackPane minWidth="300" prefWidth="390" HBox.hgrow="SOMETIMES" styleClass="register-visual">
