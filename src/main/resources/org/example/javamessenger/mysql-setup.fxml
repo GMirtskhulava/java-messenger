@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<StackPane xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="org.example.javamessenger.controllers.MySQLSetupController"
+           stylesheets="@auth.css"
+           styleClass="auth-root">
+    <VBox alignment="CENTER" spacing="16" maxWidth="380" styleClass="auth-card">
+        <Label text="Database setup" styleClass="auth-title"/>
+        <Label text="Connect Messenger to MySQL" styleClass="auth-subtitle"/>
+        <TextField fx:id="portField" text="3306" promptText="MySQL port"/>
+        <TextField fx:id="usernameField" promptText="MySQL username"/>
+        <PasswordField fx:id="passwordField" promptText="MySQL password"/>
+        <Label fx:id="errorLabel" wrapText="true" styleClass="error-label"/>
+        <Button text="Connect" onAction="#connect" defaultButton="true" maxWidth="Infinity" styleClass="primary-button"/>
+    </VBox>
+</StackPane>

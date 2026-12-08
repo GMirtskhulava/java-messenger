@@ -7,7 +7,6 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Scanner;
 
 public class MySQLConfig implements Serializable {
     @Serial
@@ -31,44 +30,19 @@ public class MySQLConfig implements Serializable {
 
 
     public static MySQLConfig load() throws IOException {
-        if(Serialization.fileExists(CONFIG_FILE)) {
-            try {
-                MySQLConfig config = (MySQLConfig) Serialization.deserializeObject(CONFIG_FILE);
-                if(isValidPort(config.getPort()) && config.getUsername() != null && !config.getUsername().isEmpty() && config.getPassword() != null) return config;
-                System.out.println("[MySQLConfig/Error]Saved MySQL configuration is invalid.");
-            } catch (ClassNotFoundException | ClassCastException exception) {
-                System.out.println("[MySQLConfig/Error] Could not read MySQL configuration: " + exception.getMessage());
-            }
-        } else {
-            System.out.println("[MySQLConfig/Error] MySQL configuration was not found.");
+        if(!Serialization.fileExists(CONFIG_FILE)) throw new IOException("MySQL configuration was not found.");
+        MySQLConfig config;
+        try {
+            config = (MySQLConfig) Serialization.deserializeObject(CONFIG_FILE);
+        } catch(ClassNotFoundException | ClassCastException exception) {
+            throw new IOException("Could not read MySQL configuration.", exception);
         }
-
-        Scanner scanner = new Scanner(System.in);
-
-        System.out.print("[MySQLConfig/Setup] MySQL port [3306]: ");
-        String port = scanner.nextLine();
-        if(port.isEmpty()) port = "3306";
-
-        while(!isValidPort(port)) {
-            System.out.print("[MySQLConfig/Setup] Enter a valid port (1-65535): ");
-            port = scanner.nextLine().trim();
-        }
-
-        System.out.print("[MySQLConfig/Setup] MySQL username: ");
-        String username = scanner.nextLine().trim();
-        while(username.isEmpty()) {
-            System.out.print("[MySQLConfig/Setup] MySQL username cannot be empty: ");
-            username = scanner.nextLine().trim();
-        }
-
-        System.out.print("[MySQLConfig/Setup] MySQL password: ");
-        String password = scanner.nextLine();
-
-        MySQLConfig config = new MySQLConfig(port, username, password);
-        Serialization.serializeObject(config, CONFIG_FILE);
-
-        System.out.println("[MySQLConfig/Setup] MySQL configuration saved in data/" + CONFIG_FILE);
+        if(!isValidPort(config.getPort()) || config.getUsername() == null || config.getUsername().isEmpty() || config.getPassword() == null) throw new IOException("MySQL configuration is invalid.");
         return config;
+    }
+
+    public void save() throws IOException {
+        Serialization.serializeObject(this, CONFIG_FILE);
     }
 
     public static void deleteSaved() throws IOException {
