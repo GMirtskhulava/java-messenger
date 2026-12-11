@@ -11,6 +11,9 @@ import javafx.scene.control.TextField;
 import org.example.javamessenger.auth.AuthSession;
 import org.example.javamessenger.auth.AuthToken;
 import org.example.javamessenger.dao.UserDao;
+import org.example.javamessenger.exceptions.InvalidEmailException;
+import org.example.javamessenger.exceptions.RegisterOtherException;
+import org.example.javamessenger.exceptions.UsernameTakenException;
 import org.example.javamessenger.model.User;
 
 import java.io.IOException;
@@ -66,20 +69,18 @@ public class RegController {
     private void handleRegister() {
         errorLabel.setText("");
         String validationError = validateForm();
-        if(validationError != null) {
-            errorLabel.setText(validationError);
-            return;
-        }
+
         try {
+            if(validationError != null) {
+                throw new RegisterOtherException(validationError);
+            }
+
             String email = emailField.getText().trim();
             String username = usernameField.getText().trim();
-            if(userDao.emailExists(email)) {
-                errorLabel.setText("An account with this email already exists.");
-                return;
-            }
+            if(userDao.emailExists(email)) throw new InvalidEmailException("Account with this email already exists.");
+
             if(userDao.usernameExists(username)) {
-                errorLabel.setText("This username is already taken.");
-                return;
+                throw new UsernameTakenException();
             }
             User user = userDao.register(firstNameField.getText(), lastNameField.getText(), username, genderField.getValue(), birthDateField.getValue(), email, passwordField.getText());
 
@@ -89,6 +90,13 @@ public class RegController {
         } catch (SQLException | IOException exception) {
             errorLabel.setText("Could not create your account. Please try again.");
             System.out.println("[Register] " + exception.getMessage());
+
+        } catch (RegisterOtherException | UsernameTakenException e) {
+            System.out.println("[Reg/Exc]: " + e.getMessage());
+            errorLabel.setText(e.getMessage());
+        } catch (InvalidEmailException e) {
+            System.out.println("[Reg/Exc/Email]: " + e.getMessage());
+            errorLabel.setText(e.getMessage());
         }
     }
 

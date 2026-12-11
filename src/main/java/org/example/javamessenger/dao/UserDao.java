@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -28,7 +29,7 @@ public class UserDao {
 
 
     public User register(String firstName, String lastName, String username, String gender, LocalDate birthDate, String email, String password) throws SQLException {
-        String sql = "INSERT INTO users (firstname, lastname, username, gender, birthdate, email, password) VALUES (?, ?, ?, ?, ?, ?, SHA2(?, 256))";
+        String sql = "INSERT INTO users (firstname, lastname, username, gender, birthdate, email, password, created_at) VALUES (?, ?, ?, ?, ?, ?, SHA2(?, 256), ?)";
         PreparedStatement statement = MySQL.connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
         statement.setString(1, firstName.trim());
         statement.setString(2, lastName.trim());
@@ -37,6 +38,7 @@ public class UserDao {
         statement.setObject(5, birthDate);
         statement.setString(6, email.trim().toLowerCase());
         statement.setString(7, password);
+        statement.setObject(8, LocalDateTime.now());
         statement.executeUpdate();
 
         ResultSet keys = statement.getGeneratedKeys();

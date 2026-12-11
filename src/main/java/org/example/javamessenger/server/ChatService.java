@@ -21,6 +21,12 @@ public class ChatService {
         return online.containsKey(userId);
     }
 
+    public synchronized int countOnline(Collection<Integer> userIds) {
+        int count = 0;
+        for(int userId : userIds) if(online.containsKey(userId)) count++;
+        return count;
+    }
+
     public synchronized boolean sendPrivate(int userId, String line) {
         Recipient recipient = online.get(userId);
         if(recipient == null) return false;

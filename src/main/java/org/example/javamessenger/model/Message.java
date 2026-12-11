@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
 public class Message {
+    public static final int SYSTEM_SENDER_ID = -1;
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
     private final long id;
@@ -32,5 +33,6 @@ public class Message {
     public String getText() { return text; }
     public LocalDateTime getSentAt() { return sentAt; }
     public boolean isPrivate() { return receiverId != null; }
+    public boolean isSystemNotification() { return senderId == SYSTEM_SENDER_ID; }
     public String format() { return "[" + sentAt.format(TIME_FORMAT) + "] " + senderName + ": " + text; }
 }

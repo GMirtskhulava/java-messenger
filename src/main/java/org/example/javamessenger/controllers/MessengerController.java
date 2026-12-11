@@ -30,7 +30,7 @@ public class MessengerController {
     @FXML private TextField searchField, messageField;
     @FXML private VBox conversationList, messagesContainer, welcomePane;
     @FXML private ScrollPane messageScrollPane;
-    @FXML private Button sendButton, unblockButton;
+    @FXML private Button sendButton, unblockButton, leaveChatButton, addMemberButton;
     @FXML private HBox blockedNoticeBox;
 
     private final UserDao userDao = new UserDao();
@@ -82,12 +82,24 @@ public class MessengerController {
             connectionLabel.getStyleClass().remove("connection-error");
             updateComposerState();
             if(selectedUser != null) { messagesContainer.getChildren().clear(); chatClient.requestHistory(selectedUser.getId()); chatClient.requestStatus(selectedUser.getId()); }
-            else if(selectedGroup != null) chatClient.requestGroupHistory(selectedGroup.getId());
+            else if(selectedGroup != null) {
+                chatClient.requestGroupHistory(selectedGroup.getId());
+                chatClient.requestGroupStatus(selectedGroup.getId());
+            }
         } else if(event.startsWith("PRESENCE ")) {
             String[] parts = event.split(" ");
             int userId = Integer.parseInt(parts[1]);
             if("ONLINE".equals(parts[2])) onlineUsers.add(userId); else onlineUsers.remove(userId);
             if(selectedUser != null && selectedUser.getId() == userId) updateDirectHeader();
+            if(selectedGroup != null) chatClient.requestGroupStatus(selectedGroup.getId());
+        } else if(event.startsWith("GROUPSTATUS ")) {
+            String[] parts = event.split(" ");
+            int groupId = Integer.parseInt(parts[1]);
+            if(selectedGroup != null && selectedGroup.getId() == groupId) conversationStatusLabel.setText(parts[2] + " from " + parts[3] + " online");
+        } else if(event.startsWith("GROUPLEFT ")) {
+            int groupId = Integer.parseInt(event.substring("GROUPLEFT ".length()));
+            if(selectedGroup != null && selectedGroup.getId() == groupId) closeConversation();
+            loadConversationList();
         } else if(event.startsWith("REACTION ")) {
             String[] parts = event.split(" ", 4);
             showReaction(Long.parseLong(parts[1]), Integer.parseInt(parts[2]), parts[3]);
@@ -120,6 +132,16 @@ public class MessengerController {
     }
 
     private void addMessageBubble(Message message, boolean mine) {
+        if(message.isSystemNotification()) {
+            Label notification = new Label(message.getText());
+            notification.setWrapText(true);
+            notification.setMaxWidth(Double.MAX_VALUE);
+            notification.setAlignment(Pos.CENTER);
+            notification.getStyleClass().add("system-notification");
+            messagesContainer.getChildren().add(notification);
+            Platform.runLater(() -> messageScrollPane.setVvalue(1.0));
+            return;
+        }
         User sender = findUser(message.getSenderId());
         Label avatar = new Label(sender == null ? "?" : getInitials(sender));
         avatar.getStyleClass().add("message-avatar");
@@ -208,6 +230,8 @@ public class MessengerController {
     private void openConversation(User user) {
         if(user == null) return;
         selectedUser = user; selectedGroup = null;
+        leaveChatButton.setVisible(false); leaveChatButton.setManaged(false);
+        addMemberButton.setVisible(false); addMemberButton.setManaged(false);
         conversationAvatarLabel.setText(getInitials(user)); conversationAvatarLabel.setStyle(user.getAvatarStyle());
         conversationNameLabel.setText(user.getFullName() + (user.isVerified() ? "  ✓" : ""));
         showChatPane(); messagesContainer.getChildren().clear(); reactionLabels.clear(); messageReactions.clear();
@@ -217,10 +241,74 @@ public class MessengerController {
 
     private void openGroup(GroupChat group) {
         selectedGroup = group; selectedUser = null;
+        leaveChatButton.setVisible(true); leaveChatButton.setManaged(true);
+        addMemberButton.setVisible(true); addMemberButton.setManaged(true);
         conversationAvatarLabel.setText("👥"); conversationAvatarLabel.setStyle("");
         conversationNameLabel.setText(group.getName()); conversationStatusLabel.setText("Group chat");
         showChatPane(); messagesContainer.getChildren().clear(); reactionLabels.clear(); messageReactions.clear(); updateComposerState(); loadConversationList();
-        if(authenticated) chatClient.requestGroupHistory(group.getId());
+        if(authenticated) {
+            chatClient.requestGroupHistory(group.getId());
+            chatClient.requestGroupStatus(group.getId());
+        }
+    }
+
+    @FXML
+    private void addMember() {
+        if(!authenticated || selectedGroup == null) return;
+        try {
+            Set<Integer> currentMemberIds = new HashSet<>(messageDao.findGroupMemberIds(selectedGroup.getId()));
+            List<User> people = socialDao.searchUsers("", AuthSession.getCurrentUser().getId());
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.setTitle("Add group members");
+            dialog.setHeaderText("Add people to " + selectedGroup.getName());
+            ButtonType addButton = new ButtonType("Add", ButtonBar.ButtonData.OK_DONE);
+            dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, addButton);
+
+            VBox choices = new VBox(7);
+            Map<CheckBox, User> candidates = new LinkedHashMap<>();
+            for(User person : people) {
+                if(currentMemberIds.contains(person.getId())) continue;
+                int status = socialDao.getStatus(AuthSession.getCurrentUser().getId(), person.getId());
+                if(status == SocialDao.STATUS_BLOCKED_BY_ME || status == SocialDao.STATUS_BLOCKED_BY_USER) continue;
+                CheckBox check = new CheckBox(person.getFullName() + "  @" + person.getUsername());
+                candidates.put(check, person);
+                choices.getChildren().add(check);
+            }
+            if(candidates.isEmpty()) choices.getChildren().add(new Label("There are no available people to add."));
+            ScrollPane scroll = new ScrollPane(choices); scroll.setFitToWidth(true); scroll.setPrefHeight(280);
+            dialog.getDialogPane().setContent(scroll);
+
+            Optional<ButtonType> result = dialog.showAndWait();
+            if(result.isPresent() && result.get() == addButton) {
+                List<Integer> ids = candidates.entrySet().stream().filter(entry -> entry.getKey().isSelected()).map(entry -> entry.getValue().getId()).toList();
+                if(ids.isEmpty()) connectionLabel.setText("Select at least one person to add.");
+                else chatClient.addGroupMembers(selectedGroup.getId(), ids);
+            }
+        } catch(SQLException exception) {
+            connectionLabel.setText("Could not load people for this group.");
+        }
+    }
+
+    @FXML
+    private void leaveChat() {
+        if(!authenticated || selectedGroup == null) return;
+        Alert confirmation = new Alert(Alert.AlertType.CONFIRMATION, "Leave " + selectedGroup.getName() + "? You will no longer receive messages from this chat.", ButtonType.CANCEL, ButtonType.OK);
+        confirmation.setTitle("Leave chat");
+        confirmation.setHeaderText("Leave group chat");
+        Optional<ButtonType> result = confirmation.showAndWait();
+        if(result.isPresent() && result.get() == ButtonType.OK) chatClient.leaveGroup(selectedGroup.getId());
+    }
+
+    private void closeConversation() {
+        selectedGroup = null; selectedUser = null;
+        leaveChatButton.setVisible(false); leaveChatButton.setManaged(false);
+        addMemberButton.setVisible(false); addMemberButton.setManaged(false);
+        conversationAvatarLabel.setText("JM"); conversationAvatarLabel.setStyle("");
+        conversationNameLabel.setText("Java Messenger"); conversationStatusLabel.setText("Select a conversation");
+        messagesContainer.getChildren().clear(); reactionLabels.clear(); messageReactions.clear();
+        messageScrollPane.setVisible(false); messageScrollPane.setManaged(false);
+        welcomePane.setVisible(true); welcomePane.setManaged(true);
+        updateComposerState();
     }
 
     private void showChatPane() { welcomePane.setVisible(false); welcomePane.setManaged(false); messageScrollPane.setVisible(true); messageScrollPane.setManaged(true); }

@@ -11,6 +11,7 @@ import java.io.OutputStreamWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -42,13 +43,16 @@ public class ClientHandler implements Runnable, Recipient {
             System.out.println("[Chat client disconnected] " + exception.getMessage());
         } finally {
             logout();
-            try { socket.close(); } catch(IOException ignored) {}
+            try {
+                socket.close();
+            } catch(IOException ignored) {}
         }
     }
 
     private boolean handle(String line) {
         try {
             String[] command = line.split(" ", 3);
+//            System.out.println(command));
             switch(command[0].toUpperCase()) {
                 case "AUTH" -> handleAuth(command);
                 case "HISTORY" -> handleHistory(command);
@@ -57,6 +61,9 @@ public class ClientHandler implements Runnable, Recipient {
                 case "GROUPCREATE" -> handleGroupCreate(command);
                 case "GROUPHISTORY" -> handleGroupHistory(command);
                 case "GROUPSEND" -> handleGroupSend(command);
+                case "GROUPSTATUS" -> handleGroupStatus(command);
+                case "GROUPLEAVE" -> handleGroupLeave(command);
+                case "GROUPADD" -> handleGroupAdd(command);
                 case "REACT" -> handleReact(command);
                 case "NOTIFY" -> handleNotify(command);
                 case "QUIT" -> { send("OK Bye!"); return true; }
@@ -72,19 +79,34 @@ public class ClientHandler implements Runnable, Recipient {
     }
 
     private void handleAuth(String[] command) throws SQLException {
-        if(command.length != 2) { send("ERROR Usage: AUTH <user-id>"); return; }
-        if(userId != 0) { send("ERROR Already authenticated"); return; }
+        if(command.length != 2) {
+            send("ERROR Usage: AUTH <user-id>");
+            return;
+        }
+        if(userId != 0) {
+            send("ERROR Already authenticated");
+            return;
+        }
         int requestedId = Integer.parseInt(command[1]);
-        if(!messages.userExists(requestedId)) { send("ERROR User not found"); return; }
+        if(!messages.userExists(requestedId)) {
+            send("ERROR User not found");
+            return;
+        }
         userId = requestedId;
-        if(!chat.addOnline(this)) { userId = 0; send("ERROR This account is already connected"); return; }
+        if(!chat.addOnline(this))         {
+            userId = 0; send("ERROR This account is already connected");
+            return;
+        }
         send("OK AUTH");
         chat.broadcast("PRESENCE " + userId + " ONLINE");
     }
 
     private void handleHistory(String[] command) throws SQLException {
         if(!authenticated()) return;
-        if(command.length != 2) { send("ERROR Usage: HISTORY <user-id>"); return; }
+        if(command.length != 2) {
+            send("ERROR Usage: HISTORY <user-id>");
+            return;
+        }
         int otherUserId = Integer.parseInt(command[1]);
         for(Message message : messages.findPrivateHistory(userId, otherUserId, 20)) sendMessageWithReactions(message);
         send("OK HISTORY");
@@ -92,14 +114,32 @@ public class ClientHandler implements Runnable, Recipient {
 
     private void handleSend(String[] command) throws SQLException {
         if(!authenticated()) return;
-        if(command.length != 3) { send("ERROR Usage: SEND <user-id> <message>"); return; }
+        if(command.length != 3) {
+            send("ERROR Usage: SEND <user-id> <message>");
+            return;
+        }
         int receiverId = Integer.parseInt(command[1]);
-        if(receiverId == userId) { send("ERROR You cannot message yourself"); return; }
-        if(!messages.userExists(receiverId)) { send("ERROR User not found"); return; }
-        if(!messages.canMessage(userId, receiverId)) { send("ERROR Messaging is unavailable for this user"); return; }
+        if(receiverId == userId) {
+            send("ERROR You cannot message yourself");
+            return;
+        }
+        if(!messages.userExists(receiverId)) {
+            send("ERROR User not found");
+            return;
+        }
+        if(!messages.canMessage(userId, receiverId)) {
+            send("ERROR Messaging is unavailable for this user");
+            return;
+        }
         String text = MessageProtocol.decodeText(command[2]);
-        if(text.isBlank()) { send("ERROR Message cannot be empty"); return; }
-        if(text.length() > 500) { send("ERROR Message is too long (max 500)"); return; }
+        if(text.isBlank()) {
+            send("ERROR Message cannot be empty");
+            return;
+        }
+        if(text.length() > 500) {
+            send("ERROR Message is too long (max 500)");
+            return;
+        }
         Message message = messages.savePrivateMessage(userId, receiverId, text);
         String response = MessageProtocol.encodeMessage(message);
         send(response);
@@ -108,23 +148,35 @@ public class ClientHandler implements Runnable, Recipient {
 
     private void handleStatus(String[] command) {
         if(!authenticated()) return;
-        if(command.length != 2) { send("ERROR Usage: STATUS <user-id>"); return; }
+        if(command.length != 2) {
+            send("ERROR Usage: STATUS <user-id>");
+            return;
+        }
         int requestedUserId = Integer.parseInt(command[1]);
         send("PRESENCE " + requestedUserId + " " + (chat.isOnline(requestedUserId) ? "ONLINE" : "OFFLINE"));
     }
 
     private void handleGroupCreate(String[] command) throws SQLException {
         if(!authenticated()) return;
-        if(command.length != 3) { send("ERROR Usage: GROUPCREATE <name> <member-ids>"); return; }
+        if(command.length != 3) {
+            send("ERROR Usage: GROUPCREATE <name> <member-ids>");
+            return;
+        }
         String name = MessageProtocol.decodeText(command[1]).trim();
-        if(name.length() < 2 || name.length() > 60) { send("ERROR Group name must be 2-60 characters"); return; }
+        if(name.length() < 2 || name.length() > 60) {
+            send("ERROR Group name must be 2-60 characters");
+            return;
+        }
         List<Integer> memberIds = new ArrayList<>();
         for(String value : command[2].split(",")) {
             if(value.isBlank()) continue;
             int memberId = Integer.parseInt(value);
             if(memberId != userId && messages.userExists(memberId)) memberIds.add(memberId);
         }
-        if(memberIds.isEmpty()) { send("ERROR Select at least one person"); return; }
+        if(memberIds.isEmpty()) {
+            send("ERROR Select at least one person");
+            return;
+        }
         var group = messages.createGroup(userId, name, memberIds);
         chat.sendToUsers(messages.findGroupMemberIds(group.getId()), "GROUP " + group.getId() + " " + MessageProtocol.encodeText(group.getName()) + " " + userId);
     }
@@ -147,6 +199,63 @@ public class ClientHandler implements Runnable, Recipient {
         if(text.isBlank() || text.length() > 500) { send("ERROR Message must be 1-500 characters"); return; }
         Message message = messages.saveGroupMessage(userId, groupId, text);
         chat.sendToUsers(messages.findGroupMemberIds(groupId), MessageProtocol.encodeMessage(message));
+    }
+
+    private void handleGroupStatus(String[] command) throws SQLException {
+        if(!authenticated()) return;
+        if(command.length != 2) { send("ERROR Usage: GROUPSTATUS <group-id>"); return; }
+        int groupId = Integer.parseInt(command[1]);
+        if(!messages.isGroupMember(groupId, userId)) { send("ERROR Group is unavailable"); return; }
+        sendGroupStatus(groupId, List.of(userId));
+    }
+
+    private void handleGroupLeave(String[] command) throws SQLException {
+        if(!authenticated()) return;
+        if(command.length != 2) { send("ERROR Usage: GROUPLEAVE <group-id>"); return; }
+        int groupId = Integer.parseInt(command[1]);
+        if(!messages.isGroupMember(groupId, userId)) { send("ERROR Group is unavailable"); return; }
+        String displayName = messages.findUserDisplayName(userId);
+        messages.leaveGroup(groupId, userId);
+        send("GROUPLEFT " + groupId);
+        List<Integer> remainingMemberIds = messages.findGroupMemberIds(groupId);
+        Message notification = new Message(-1, Message.SYSTEM_SENDER_ID, "System", groupId, null, displayName + " left the group", LocalDateTime.now());
+        chat.sendToUsers(remainingMemberIds, MessageProtocol.encodeMessage(notification));
+        sendGroupStatus(groupId, remainingMemberIds);
+    }
+
+    private void handleGroupAdd(String[] command) throws SQLException {
+        if(!authenticated()) return;
+        if(command.length != 3) { send("ERROR Usage: GROUPADD <group-id> <member-ids>"); return; }
+        int groupId = Integer.parseInt(command[1]);
+        if(!messages.isGroupMember(groupId, userId)) { send("ERROR Group is unavailable"); return; }
+
+        List<Integer> requestedIds = new ArrayList<>();
+        for(String value : command[2].split(",")) {
+            if(value.isBlank()) continue;
+            int memberId = Integer.parseInt(value);
+            if(memberId != userId && messages.userExists(memberId) && messages.canMessage(userId, memberId)) requestedIds.add(memberId);
+        }
+        List<Integer> addedIds = messages.addGroupMembers(groupId, requestedIds);
+        if(addedIds.isEmpty()) { send("ERROR No new members were added"); return; }
+
+        String groupName = messages.findGroupName(groupId);
+        chat.sendToUsers(addedIds, "GROUP " + groupId + " " + MessageProtocol.encodeText(groupName) + " " + userId);
+
+        String addedNames = addedIds.stream().map(id -> {
+            try { return messages.findUserDisplayName(id); }
+            catch(SQLException exception) { return "a user"; }
+        }).collect(java.util.stream.Collectors.joining(", "));
+        String actorName = messages.findUserDisplayName(userId);
+        Message notification = new Message(-1, Message.SYSTEM_SENDER_ID, "System", groupId, null, actorName + " added " + addedNames + " to the group", LocalDateTime.now());
+        List<Integer> memberIds = messages.findGroupMemberIds(groupId);
+        chat.sendToUsers(memberIds, MessageProtocol.encodeMessage(notification));
+        sendGroupStatus(groupId, memberIds);
+    }
+
+    private void sendGroupStatus(int groupId, List<Integer> recipients) throws SQLException {
+        int total = messages.findGroupMemberIds(groupId).size();
+        int online = chat.countOnline(messages.findVisibleGroupMemberIds(groupId));
+        chat.sendToUsers(recipients, "GROUPSTATUS " + groupId + " " + online + " " + total);
     }
 
     private void handleReact(String[] command) throws SQLException {

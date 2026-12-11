@@ -363,6 +363,14 @@
     -fx-padding: 0 5px;
 }
 
+.system-notification {
+    -fx-text-fill: #65676b;
+    -fx-font-size: 12px;
+    -fx-font-style: italic;
+    -fx-padding: 8px 16px;
+    -fx-alignment: center;
+}
+
 .send-button {
     -fx-background-color: #0866ff;
     -fx-background-radius: 18px;

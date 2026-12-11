@@ -68,6 +68,13 @@ public class ChatClient implements Closeable {
     }
     public void requestGroupHistory(int groupId) { requireConnected(); send("GROUPHISTORY " + groupId); }
     public void sendGroupMessage(int groupId, String text) { requireConnected(); send("GROUPSEND " + groupId + " " + MessageProtocol.encodeText(text)); }
+    public void requestGroupStatus(int groupId) { requireConnected(); send("GROUPSTATUS " + groupId); }
+    public void leaveGroup(int groupId) { requireConnected(); send("GROUPLEAVE " + groupId); }
+    public void addGroupMembers(int groupId, java.util.List<Integer> memberIds) {
+        requireConnected();
+        String members = memberIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        send("GROUPADD " + groupId + " " + members);
+    }
     public void react(long messageId, String reaction) { requireConnected(); send("REACT " + messageId + " " + reaction); }
     public void notifyUser(int userId) { requireConnected(); send("NOTIFY " + userId); }
 
@@ -90,9 +97,14 @@ public class ChatClient implements Closeable {
     @Override
     public void close() {
         if(out != null) {
-            try { send("QUIT"); } catch(IllegalStateException ignored) {}
+            try {
+                send("QUIT");
+            } catch(IllegalStateException ignored) {}
         }
-        try { if(socket != null) socket.close(); } catch(IOException ignored) {}
+        try {
+            if(socket != null) socket.close();
+        }
+        catch(IOException ignored) {}
         if(listenerThread != null) listenerThread.interrupt();
     }
 }

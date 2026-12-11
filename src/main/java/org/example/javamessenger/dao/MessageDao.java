@@ -138,6 +138,56 @@ public class MessageDao implements AutoCloseable {
         }
     }
 
+    public synchronized List<Integer> findVisibleGroupMemberIds(int roomId) throws SQLException {
+        List<Integer> ids = new ArrayList<>();
+        String sql = "SELECT gm.user_id FROM group_members gm JOIN users u ON u.id=gm.user_id WHERE gm.room_id=? AND u.show_online_status=1";
+        try(PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, roomId);
+            try(ResultSet result = statement.executeQuery()) {
+                while(result.next()) ids.add(result.getInt(1));
+            }
+        }
+        return ids;
+    }
+
+    public synchronized void leaveGroup(int roomId, int userId) throws SQLException {
+        try(PreparedStatement statement = connection.prepareStatement("DELETE FROM group_members WHERE room_id=? AND user_id=?")) {
+            statement.setInt(1, roomId);
+            statement.setInt(2, userId);
+            statement.executeUpdate();
+        }
+    }
+
+    public synchronized List<Integer> addGroupMembers(int roomId, List<Integer> userIds) throws SQLException {
+        List<Integer> addedIds = new ArrayList<>();
+        try(PreparedStatement statement = connection.prepareStatement("INSERT IGNORE INTO group_members (room_id, user_id) VALUES (?, ?)")) {
+            for(int userId : userIds) {
+                statement.setInt(1, roomId);
+                statement.setInt(2, userId);
+                if(statement.executeUpdate() == 1) addedIds.add(userId);
+            }
+        }
+        return addedIds;
+    }
+
+    public synchronized String findGroupName(int roomId) throws SQLException {
+        try(PreparedStatement statement = connection.prepareStatement("SELECT display_name FROM rooms WHERE id=? AND is_group=TRUE")) {
+            statement.setInt(1, roomId);
+            try(ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getString(1) : null;
+            }
+        }
+    }
+
+    public synchronized String findUserDisplayName(int userId) throws SQLException {
+        try(PreparedStatement statement = connection.prepareStatement("SELECT CONCAT(firstname, ' ', lastname) FROM users WHERE id=?")) {
+            statement.setInt(1, userId);
+            try(ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getString(1) : "A user";
+            }
+        }
+    }
+
     public synchronized Message saveGroupMessage(int senderId, int roomId, String text) throws SQLException {
         try(PreparedStatement statement = connection.prepareStatement("INSERT INTO messages (sender_id, room_id, text) VALUES (?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
             statement.setInt(1, senderId);

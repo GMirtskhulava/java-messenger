@@ -10,7 +10,7 @@ import java.net.Socket;
 import java.sql.SQLException;
 
 public class ChatServer {
-    public static final int DEFAULT_PORT = 5000;
+    public static final int DEFAULT_PORT = 5001;
     private final int port;
     private final ChatService chat = new ChatService();
 
