@@ -13,13 +13,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.UUID;
 
 public class AuthToken implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
     private static final String SESSION_FILE = "session.ser";
-    private static final int SESSION_HOURS = 24 * 7; //
+    private static volatile AuthToken currentToken;
 
     private String token;
     private LocalDateTime expiresAt;
@@ -29,17 +28,10 @@ public class AuthToken implements Serializable {
         setExpiresAt(expiresAt);
     }
 
-    public static AuthToken create(int userId) throws SQLException, IOException {
-        LocalDateTime expiresAt = LocalDateTime.now().plusHours(SESSION_HOURS);
-        AuthToken authToken = new AuthToken(UUID.randomUUID().toString(), expiresAt);
-        String sql = "INSERT INTO auth_tokens (user_id, token, expires_at) VALUES (?, ?, ?)";
-        PreparedStatement statement = MySQL.connection.prepareStatement(sql);
-        statement.setInt(1, userId);
-        statement.setString(2, authToken.token);
-        statement.setObject(3, expiresAt);
-        statement.executeUpdate();
-
+    public static AuthToken saveIssuedToken(String token, LocalDateTime expiresAt) throws IOException {
+        AuthToken authToken = new AuthToken(token, expiresAt);
         Serialization.serializeObject(authToken, SESSION_FILE);
+        currentToken = authToken;
         return authToken;
     }
 
@@ -48,7 +40,9 @@ public class AuthToken implements Serializable {
         try {
             Object saved = Serialization.deserializeObject(SESSION_FILE);
             if(!(saved instanceof AuthToken authToken)) return Optional.empty();
-            return authToken.validate();
+            Optional<User> user = authToken.validate();
+            if(user.isPresent()) currentToken = authToken;
+            return user;
         } catch (IOException | ClassNotFoundException | SQLException exception) {
             System.out.println("[AuthToken] Could not restore session: " + exception.getMessage());
             return Optional.empty();
@@ -95,11 +89,16 @@ public class AuthToken implements Serializable {
     }
 
     private static void clearSavedSession() {
+        currentToken = null;
         try {
             Serialization.serializeObject(null, SESSION_FILE);
         } catch (IOException exception) {
             System.out.println("[AuthToken] Could not clear local session: " + exception.getMessage());
         }
+    }
+
+    public static Optional<String> getCurrentToken() {
+        return Optional.ofNullable(currentToken).map(AuthToken::getToken);
     }
 
 

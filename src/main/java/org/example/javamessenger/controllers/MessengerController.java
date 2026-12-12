@@ -62,13 +62,15 @@ public class MessengerController {
         int selectedId = NavigationState.takeSelectedUserId();
         if(selectedId != 0) try { openConversation(userDao.findById(selectedId).orElse(null)); } catch(SQLException ignored) {}
         loadConversationList();
-        connectToChatServer(user.getId());
+        Optional<String> authToken = AuthToken.getCurrentToken();
+        if(authToken.isPresent()) connectToChatServer(authToken.get());
+        else updateServerEvent("ERROR Auth token is unavailable. Please sign in again.");
     }
 
-    private void connectToChatServer(int userId) {
+    private void connectToChatServer(String authToken) {
         chatClient = new ChatClient(message -> Platform.runLater(() -> receiveMessage(message)), event -> Platform.runLater(() -> updateServerEvent(event)));
         Thread connector = new Thread(() -> {
-            try { chatClient.connect(userId); }
+            try { chatClient.connect(authToken); }
             catch(IOException exception) { Platform.runLater(() -> updateServerEvent("ERROR Cannot connect to localhost:5000. Start ChatServer first.")); }
         }, "chat-connector");
         connector.setDaemon(true);

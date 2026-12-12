@@ -39,6 +39,7 @@ public final class TestDatabase {
     private static void createTables(Connection connection) throws Exception {
         try(Statement statement = connection.createStatement()) {
             statement.executeUpdate("CREATE TABLE IF NOT EXISTS users (id INT NOT NULL AUTO_INCREMENT, firstname VARCHAR(50) NOT NULL, lastname VARCHAR(50) NOT NULL, username VARCHAR(50) NOT NULL UNIQUE, gender VARCHAR(20) NOT NULL, birthdate DATE NOT NULL, email VARCHAR(120) NOT NULL UNIQUE, password VARCHAR(256) NOT NULL, show_online_status BOOLEAN NOT NULL DEFAULT TRUE, verified BOOLEAN NOT NULL DEFAULT FALSE, avatar_color VARCHAR(20) NOT NULL DEFAULT '#0866ff', avatar_gradient_end VARCHAR(20) NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id))");
+            statement.executeUpdate("CREATE TABLE IF NOT EXISTS auth_tokens (id BIGINT NOT NULL AUTO_INCREMENT, user_id INT NOT NULL, token VARCHAR(64) NOT NULL UNIQUE, expires_at TIMESTAMP NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id), FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)");
             statement.executeUpdate("CREATE TABLE IF NOT EXISTS rooms (id INT NOT NULL AUTO_INCREMENT, name VARCHAR(30) NOT NULL UNIQUE, display_name VARCHAR(60) NULL, owner_id INT NULL, is_group BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id))");
             statement.executeUpdate("CREATE TABLE IF NOT EXISTS messages (id BIGINT NOT NULL AUTO_INCREMENT, sender_id INT NOT NULL, room_id INT NULL, receiver_id INT NULL, text VARCHAR(500) NOT NULL, sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id), FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE, FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE, FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE)");
             statement.executeUpdate("CREATE TABLE IF NOT EXISTS group_members (room_id INT NOT NULL, user_id INT NOT NULL, joined_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (room_id, user_id), FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE, FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE)");
@@ -52,6 +53,7 @@ public final class TestDatabase {
             statement.executeUpdate("DELETE FROM message_reactions");
             statement.executeUpdate("DELETE FROM group_members");
             statement.executeUpdate("DELETE FROM messages");
+            statement.executeUpdate("DELETE FROM auth_tokens");
             statement.executeUpdate("DELETE FROM users");
             statement.executeUpdate("DELETE FROM rooms WHERE name<>'general'");
         }

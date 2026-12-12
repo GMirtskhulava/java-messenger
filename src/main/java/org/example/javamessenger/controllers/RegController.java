@@ -10,6 +10,7 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import org.example.javamessenger.auth.AuthSession;
 import org.example.javamessenger.auth.AuthToken;
+import org.example.javamessenger.client.AuthClient;
 import org.example.javamessenger.dao.UserDao;
 import org.example.javamessenger.exceptions.InvalidEmailException;
 import org.example.javamessenger.exceptions.RegisterOtherException;
@@ -84,7 +85,9 @@ public class RegController {
             }
             User user = userDao.register(firstNameField.getText(), lastNameField.getText(), username, genderField.getValue(), birthDateField.getValue(), email, passwordField.getText());
 
-            AuthToken.create(user.getId());
+            var login = new AuthClient().login(email, passwordField.getText())
+                    .orElseThrow(() -> new SQLException("The server could not authenticate the new account."));
+            AuthToken.saveIssuedToken(login.token(), login.expiresAt());
             AuthSession.setCurrentUser(user);
             MessengerApplication.showPage("messenger-home.fxml", "Messenger", 1120, 720);
         } catch (SQLException | IOException exception) {

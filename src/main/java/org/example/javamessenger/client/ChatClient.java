@@ -27,7 +27,7 @@ public class ChatClient implements Closeable {
         this.statusListener = statusListener;
     }
 
-    public void connect(int userId) throws IOException {
+    public void connect(String authToken) throws IOException {
         IOException failure = null;
         for(int attempt = 0; attempt < 6; attempt++) {
             socket = new Socket();
@@ -47,7 +47,7 @@ public class ChatClient implements Closeable {
         listenerThread = new Thread(new ServerListener(in, messageListener, statusListener), "chat-server-listener");
         listenerThread.setDaemon(true);
         listenerThread.start();
-        send("AUTH " + userId);
+        send("AUTH " + authToken);
     }
 
     public void requestHistory(int otherUserId) {

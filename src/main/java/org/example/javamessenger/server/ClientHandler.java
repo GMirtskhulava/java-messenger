@@ -14,6 +14,7 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 
 public class ClientHandler implements Runnable, Recipient {
     private final Socket socket;
@@ -54,6 +55,7 @@ public class ClientHandler implements Runnable, Recipient {
             String[] command = line.split(" ", 3);
 //            System.out.println(command));
             switch(command[0].toUpperCase()) {
+                case "LOGIN" -> handleLogin(command);
                 case "AUTH" -> handleAuth(command);
                 case "HISTORY" -> handleHistory(command);
                 case "SEND" -> handleSend(command);
@@ -78,21 +80,37 @@ public class ClientHandler implements Runnable, Recipient {
         return false;
     }
 
+    private void handleLogin(String[] command) throws SQLException {
+        if(command.length != 3) {
+            send("ERROR Usage: LOGIN <email> <password>");
+            return;
+        }
+        String email = MessageProtocol.decodeText(command[1]).trim();
+        String password = MessageProtocol.decodeText(command[2]);
+        var issuedToken = messages.authenticateAndCreateToken(email, password);
+        if(issuedToken.isEmpty()) {
+            send("ERROR Invalid email or password");
+            return;
+        }
+        var token = issuedToken.get();
+        send("OK LOGIN " + token.userId() + " " + token.token() + " " + token.expiresAt());
+    }
+
     private void handleAuth(String[] command) throws SQLException {
         if(command.length != 2) {
-            send("ERROR Usage: AUTH <user-id>");
+            send("ERROR Usage: AUTH <token>");
             return;
         }
         if(userId != 0) {
             send("ERROR Already authenticated");
             return;
         }
-        int requestedId = Integer.parseInt(command[1]);
-        if(!messages.userExists(requestedId)) {
-            send("ERROR User not found");
+        OptionalInt authenticatedUserId = messages.findUserIdByAuthToken(command[1]);
+        if(authenticatedUserId.isEmpty()) {
+            send("ERROR Invalid or expired authentication token");
             return;
         }
-        userId = requestedId;
+        userId = authenticatedUserId.getAsInt();
         if(!chat.addOnline(this))         {
             userId = 0; send("ERROR This account is already connected");
             return;

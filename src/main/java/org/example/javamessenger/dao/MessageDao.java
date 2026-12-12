@@ -14,6 +14,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 public class MessageDao implements AutoCloseable {
@@ -41,6 +43,41 @@ public class MessageDao implements AutoCloseable {
             }
         }
     }
+
+    public synchronized OptionalInt findUserIdByAuthToken(String token) throws SQLException {
+        String sql = "SELECT user_id FROM auth_tokens WHERE token=? AND expires_at>CURRENT_TIMESTAMP LIMIT 1";
+        try(PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, token);
+            try(ResultSet result = statement.executeQuery()) {
+                return result.next() ? OptionalInt.of(result.getInt("user_id")) : OptionalInt.empty();
+            }
+        }
+    }
+
+    public synchronized Optional<IssuedToken> authenticateAndCreateToken(String email, String password) throws SQLException {
+        String loginSql = "SELECT id FROM users WHERE email=? AND password=SHA2(?, 256) LIMIT 1";
+        int userId;
+        try(PreparedStatement statement = connection.prepareStatement(loginSql)) {
+            statement.setString(1, email);
+            statement.setString(2, password);
+            try(ResultSet result = statement.executeQuery()) {
+                if(!result.next()) return Optional.empty();
+                userId = result.getInt("id");
+            }
+        }
+
+        String token = UUID.randomUUID().toString();
+        LocalDateTime expiresAt = LocalDateTime.now().plusDays(7);
+        try(PreparedStatement statement = connection.prepareStatement("INSERT INTO auth_tokens (user_id, token, expires_at) VALUES (?, ?, ?)")) {
+            statement.setInt(1, userId);
+            statement.setString(2, token);
+            statement.setObject(3, expiresAt);
+            statement.executeUpdate();
+        }
+        return Optional.of(new IssuedToken(userId, token, expiresAt));
+    }
+
+    public record IssuedToken(int userId, String token, LocalDateTime expiresAt) {}
 
     public synchronized boolean canMessage(int firstUserId, int secondUserId) throws SQLException {
         String sql = "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?) LIMIT 1";

@@ -8,6 +8,7 @@ import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import org.example.javamessenger.auth.AuthSession;
 import org.example.javamessenger.auth.AuthToken;
+import org.example.javamessenger.client.AuthClient;
 import org.example.javamessenger.dao.UserDao;
 import org.example.javamessenger.exceptions.InvalidEmailException;
 import org.example.javamessenger.exceptions.LoginOtherException;
@@ -15,7 +16,6 @@ import org.example.javamessenger.model.User;
 
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.Optional;
 
 public class LoginController {
     @FXML private TextField emailField;
@@ -36,11 +36,12 @@ public class LoginController {
             }
             if(!email.contains("@") || !email.contains(".")) throw new InvalidEmailException("Email address isn't valid");
 
-            Optional<User> user = userDao.login(email, password);
-            if(user.isEmpty()) throw new InvalidEmailException("Email address isn't valid");
+            var login = new AuthClient().login(email, password);
+            if(login.isEmpty()) throw new InvalidEmailException("Invalid email or password");
+            User user = userDao.findById(login.get().userId()).orElseThrow(() -> new SQLException("Auth user was not found."));
 
-            AuthToken.create(user.get().getId());
-            AuthSession.setCurrentUser(user.get());
+            AuthToken.saveIssuedToken(login.get().token(), login.get().expiresAt());
+            AuthSession.setCurrentUser(user);
             MessengerApplication.showPage("messenger-home.fxml", "Messenger", 1120, 720);
         } catch (SQLException | IOException exception) {
             showError("Could not sign in. Please try again.");

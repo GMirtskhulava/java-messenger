@@ -9,7 +9,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,6 +46,36 @@ class MessageDaoTest {
         assertEquals("gio", message.getSenderName());
         assertNotNull(message.getSentAt());
         assertEquals("hello nika", message.getText());
+    }
+
+    @Test
+    void authenticationTokenIdentifiesItsOwnerAndRejectsExpiredTokens() throws Exception {
+        insertToken(gio.getId(), "valid-token", LocalDateTime.now().plusHours(1));
+        insertToken(nika.getId(), "expired-token", LocalDateTime.now().minusHours(1));
+
+        assertEquals(gio.getId(), messages.findUserIdByAuthToken("valid-token").orElseThrow());
+        assertTrue(messages.findUserIdByAuthToken("expired-token").isEmpty());
+        assertTrue(messages.findUserIdByAuthToken("unknown-token").isEmpty());
+    }
+
+    @Test
+    void serverChecksPasswordBeforeIssuingAuthenticationToken() throws Exception {
+        assertTrue(messages.authenticateAndCreateToken("gio@test.ge", "wrong-password").isEmpty());
+
+        var issuedToken = messages.authenticateAndCreateToken("gio@test.ge", "Password1").orElseThrow();
+
+        assertEquals(gio.getId(), issuedToken.userId());
+        assertEquals(gio.getId(), messages.findUserIdByAuthToken(issuedToken.token()).orElseThrow());
+        assertTrue(issuedToken.expiresAt().isAfter(LocalDateTime.now()));
+    }
+
+    private void insertToken(int userId, String token, LocalDateTime expiresAt) throws Exception {
+        try(PreparedStatement statement = connection.prepareStatement("INSERT INTO auth_tokens (user_id, token, expires_at) VALUES (?, ?, ?)")) {
+            statement.setInt(1, userId);
+            statement.setString(2, token);
+            statement.setTimestamp(3, Timestamp.valueOf(expiresAt));
+            statement.executeUpdate();
+        }
     }
 
     @Test
